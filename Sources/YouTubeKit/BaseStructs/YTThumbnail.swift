@@ -36,6 +36,8 @@ public struct YTThumbnail: Codable, Equatable, Hashable, Sendable {
     ///             "sources": [thumbnailsHere]
     ///         }
     ///     }
+    ///     or
+    ///     "https:\/\/yt3.googleusercontent.com/ytc"
     ///   - thumbnailList: the array of `Thumbnail` where the ones in the given JSON have to be appended.
     public static func appendThumbnails(json: JSON, thumbnailList: inout [YTThumbnail]) {
         for thumbnail in json["thumbnails"].array ?? json["image", "sources"].array ?? json["sources"].array ?? [] {
@@ -67,5 +69,18 @@ public struct YTThumbnail: Codable, Equatable, Hashable, Sendable {
         var toReturn: [YTThumbnail] = []
         self.appendThumbnails(json: json, thumbnailList: &toReturn)
         return toReturn
+    }
+    
+    /// return `[Thumbnail]` from JSON when the JSON is a URL (raw string possibly representing a URL)
+    /// - Parameters:
+    ///   - json: the JSON of the thumbnail url
+    public static func getThumbnail(json: JSON) -> [YTThumbnail] {
+        guard var url = json.url else { return [] }
+
+        if url.absoluteString.hasPrefix("//") {
+            url = URL(string: "https:\(url.absoluteString)") ?? url
+        }
+
+        return [YTThumbnail(url: url)]
     }
 }
