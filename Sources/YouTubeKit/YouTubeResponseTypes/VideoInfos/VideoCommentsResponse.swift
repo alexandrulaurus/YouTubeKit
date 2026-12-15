@@ -85,7 +85,7 @@ public struct VideoCommentsResponse: ContinuableResponse {
                     name: commentInfoJSON["payload", "commentEntityPayload", "author", "displayName"].string,
                     channelId: senderChannelId,
                     handle: commentInfoJSON["payload", "commentEntityPayload", "author", "channelCommand", "innertubeCommand", "browseEndpoint", "canonicalBaseUrl"].string?.ytkFirstGroupMatch(for: #"(@[A-Za-z0-9_\.-]+)"#),
-                    thumbnails: YTThumbnail.getThumbnails(json: commentInfoJSON["payload", "commentEntityPayload", "avatar", "image"])
+                    thumbnails: YTThumbnail.getThumbnail(json: commentInfoJSON["payload", "commentEntityPayload", "author", "avatarThumbnailUrl"])
                 )
             }
             
