@@ -151,6 +151,12 @@ public struct YTVideo: YTSearchResult, YouTubeVideo, Codable, Sendable {
     /// A boolean inidicating whether the video is a member-only one. If it's true, you won't be able to request the streaming info of the video except if you provide the cookies of an account that's a member of the channel.
     public var memberOnly: Bool?
     
+    /// A boolean indicating wether the video is of type Short
+    public var isShort: Bool?
+    
+    /// A boolean indicating wether the video is on the most relevant shelf
+    public var isMostRelevant: Bool?
+    
     /// The start time of the video in seconds, represents the time that was already partially watched.
     public var startTime: Int?
     
