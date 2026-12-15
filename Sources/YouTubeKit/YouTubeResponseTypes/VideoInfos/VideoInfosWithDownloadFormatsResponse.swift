@@ -138,6 +138,7 @@ public struct VideoInfosWithDownloadFormatsResponse: YouTubeResponse {
         try PlayerProcessing.PlayersCache.clearCache()
     }
     
+    @available(*, deprecated, message: "Challenge solving outdated")
     public mutating func deciphersURLs(player: PlayerProcessing.Player) throws {
         try self.downloadFormats.inoutMap { item in
             try player.processDownloadFormatURL(item: &item)
