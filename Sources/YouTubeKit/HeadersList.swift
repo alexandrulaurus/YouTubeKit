@@ -169,6 +169,10 @@ public struct HeadersList: Codable {
             case visitorData
             case text
             
+            /// Youtube mix params
+            case videoId
+            case playlistId
+            
             /// Those are used during the modification of a playlist
             case movingVideoId
             case videoBeforeId

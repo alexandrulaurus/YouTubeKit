@@ -76,6 +76,17 @@ public extension ParameterValidator {
         }
     })
     
+    static let playlistIdWithRDPrefixValidator = ParameterValidator(validator: { playlistId in
+        let validatorName = "PlaylistId with RD validator"
+        guard let playlistId = playlistId, !playlistId.isEmpty else { return .failure(.init(reason: "Nil or empty value.", validatorFailedNameDescriptor: validatorName))}
+        
+        if playlistId.hasPrefix("RD") {
+            return .success(String(playlistId))
+        } else {
+            return .success("RD" + playlistId)
+        }
+    })
+    
     static let privacyValidator = ParameterValidator(validator: { privacy in
         let validatorName = "Privacy validator"
         guard let privacy = privacy else { return .failure(.init(reason: "Nil value.", validatorFailedNameDescriptor: validatorName))}
