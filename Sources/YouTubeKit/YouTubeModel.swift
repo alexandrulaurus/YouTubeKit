@@ -84,6 +84,37 @@ public class YouTubeModel {
     }
     #endif
     
+    private func printRequest(_ request: URLRequest) {
+        print("\n========== HTTP REQUEST ==========")
+
+        // URL + Query Parameters
+        if let url = request.url {
+            print("URL: \(url.absoluteString)")
+
+            if let components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+                print("Query Parameters:")
+                components.queryItems?.forEach { item in
+                    print("  \(item.name): \(item.value ?? "nil")")
+                }
+            }
+        }
+
+        // HTTP Method
+        print("Method: \(request.httpMethod ?? "Unknown")")
+
+        // Headers
+        print("\nHeaders:")
+        request.allHTTPHeaderFields?.forEach { key, value in
+            if (["Cookie", "Authorization"].contains(key)) {
+                print("  \(key): redacted")
+            } else {
+                print("  \(key): \(value)")
+            }
+        }
+
+        print("==================================\n")
+    }
+    
     /// Send a request of type `ResponseType` to YouTube's API.
     /// - Parameters:
     ///   - responseType: Defines the request/response type, e.g.`SearchResponse.self`
@@ -129,6 +160,14 @@ public class YouTubeModel {
                 content: headers,
                 data: data
             )
+            let shouldDumpRequest = dumpRequest[ResponseType.headersType] ?? false
+            let shouldDumpCustomRequest = customHeadersFunctions.keys
+                .compactMap { dumpCustomRequest[$0] }
+                .first
+            
+            if shouldDumpRequest || shouldDumpCustomRequest != nil {
+                printRequest(request)
+            }
             
             let data = data
             let endOfRequestHandler: @Sendable (Data?, Result<ResponseType, Error>) -> () = { [weak logger] responseData, responseResult in
@@ -142,21 +181,37 @@ public class YouTubeModel {
             }
             
             /// Create task with the request
-            let task = URLSession.shared.dataTask(with: request) { responseData, _, error in
-                /// Check if the task worked and gave back data.
-                if let responseData = responseData {
+            let redirectDelegate = RedirectLimitDelegate(maxRedirects: 3)
+
+            let session = URLSession(
+                configuration: .default,
+                delegate: redirectDelegate,
+                delegateQueue: nil
+            )
+
+            let task = session.dataTask(with: request) { responseData, _, error in
+                defer {
+                    session.finishTasksAndInvalidate()
+                }
+                if let rejectedURL = redirectDelegate.rejectedRedirectURL {
+                    result(.failure(URLError(.httpTooManyRedirects, userInfo: ["rejectedURl": rejectedURL])))
+                    return
+                }
+
+                if let responseData {
                     do {
                         let decodedResult = try ResponseType.decodeData(data: responseData)
-                        
                         endOfRequestHandler(responseData, .success(decodedResult))
-                    } catch let processingError {
-                        endOfRequestHandler(responseData, .failure(processingError))
+                    } catch {
+                        endOfRequestHandler(responseData, .failure(error))
                     }
-                } else if let error = error {
-                    /// Exectued if the data was nil so there was probably an error.
+                } else if let error {
                     endOfRequestHandler(responseData, .failure(error))
                 } else {
-                    endOfRequestHandler(responseData, .failure("Did not receive any error."))
+                    endOfRequestHandler(
+                        responseData,
+                        .failure("Did not receive any error.")
+                    )
                 }
             }
             
@@ -167,6 +222,10 @@ public class YouTubeModel {
             result(.failure(error))
         }
     }
+    
+    public var dumpRequest: [HeaderTypes: Bool] = [:]
+    
+    public var dumpCustomRequest: [String: Bool] = [:]
     
     /// Custom headers that will be defined by the following methods.
     public var customHeaders: [HeaderTypes : HeadersList] = [:]
@@ -438,6 +497,9 @@ public class YouTubeModel {
                     .init(name: "Referer", content: "https://www.youtube.com/"),
                     .init(name: "Content-Type", content: "application/json"),
                     .init(name: "X-Origin", content: "https://www.youtube.com")
+                ],
+                customHeaders: [
+                    "X-Goog-Visitor-Id": .visitorData
                 ],
                 parameters: [
                     .init(name: "v", content: "", specialContent: .query),
