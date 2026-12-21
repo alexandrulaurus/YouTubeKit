@@ -20,6 +20,13 @@ public struct VideoInfosResponse: YouTubeResponse {
         public let osVersion: String
         public let userAgent: String
     }
+    
+    public struct PlaybackTrackingURLs: Sendable {
+        /// Fire once (GET) when playback begins — records the view in watch history.
+        public let playbackURL: URL
+        /// Fire periodically during playback and on stop — records watched intervals.
+        public let watchtimeURL: URL
+    }
 
     public static let headersType: HeaderTypes = .videoInfos
     
@@ -109,7 +116,6 @@ public struct VideoInfosResponse: YouTubeResponse {
     /// ```
     public var videoId: String?
     
-    
     /// Date when the video's main HLS (``VideoInfosResponse/streamingURL``) and download formats expire.
     public var videoURLsExpireAt: Date?
     
@@ -137,6 +143,8 @@ public struct VideoInfosResponse: YouTubeResponse {
     //@available(*, deprecated, message: "This property is unstable for the moment.")
     public var downloadFormats: [any AdaptiveDownloadFormat]
     
+    public var playbackTrackingURLs: PlaybackTrackingURLs?
+    
     public var player: PlayerProcessing.Player?
 
     public init(
@@ -162,7 +170,8 @@ public struct VideoInfosResponse: YouTubeResponse {
         //startTime: Int? = nil,
         defaultFormats: [any AdaptiveDownloadFormat] = [],
         downloadFormats: [any AdaptiveDownloadFormat] = [],
-        player: PlayerProcessing.Player? = nil
+        player: PlayerProcessing.Player? = nil,
+        playbackTrackingURLs: PlaybackTrackingURLs? = nil
     ) {
         self.captions = captions
         self.storyboard = storyboard
@@ -187,6 +196,7 @@ public struct VideoInfosResponse: YouTubeResponse {
         self.defaultFormats = defaultFormats
         self.downloadFormats = downloadFormats
         self.player = player
+        self.playbackTrackingURLs = playbackTrackingURLs
     }
     
     // Overwrite the data processing
@@ -284,7 +294,17 @@ public struct VideoInfosResponse: YouTubeResponse {
             }),
             //startTime: json["playerConfig", "playbackStartConfig", "startSeconds"].int,
             defaultFormats: streamingJSON["formats"].arrayValue.compactMap { VideoInfosWithDownloadFormatsResponse.decodeFormatFromJSON(json: $0) },
-            downloadFormats: streamingJSON["adaptiveFormats"].arrayValue.compactMap { VideoInfosWithDownloadFormatsResponse.decodeFormatFromJSON(json: $0) }
+            downloadFormats: streamingJSON["adaptiveFormats"].arrayValue.compactMap { VideoInfosWithDownloadFormatsResponse.decodeFormatFromJSON(json: $0) },
+            playbackTrackingURLs: {
+                if let playbackURL = URL(string: json["playbackTracking"]["videostatsPlaybackUrl"]["baseUrl"].stringValue),
+                   let watchtimeURL = URL(string: json["playbackTracking"]["videostatsWatchtimeUrl"]["baseUrl"].stringValue) {
+                    return PlaybackTrackingURLs(
+                        playbackURL: playbackURL,
+                        watchtimeURL: watchtimeURL
+                    )
+                }
+                return nil
+            }()
         )
     }
 
@@ -446,21 +466,5 @@ public struct VideoInfosResponse: YouTubeResponse {
 
     public static func createEmpty() -> VideoInfosResponse {
         return VideoInfosResponse(keywords: [], thumbnails: [])
-    }
-    
-    // Fix for the cookies thing
-    public static func sendNonThrowingRequest(
-        youtubeModel: YouTubeModel,
-        data: RequestData,
-        useCookies: Bool? = nil,
-        result: @escaping @Sendable (Result<Self, Error>) -> ()
-    ) {
-        /// Call YouTubeModel's `sendRequest` function to have a more readable use.
-        youtubeModel.sendRequest(
-            responseType: Self.self,
-            data: data,
-            useCookies: false,
-            result: result
-        )
     }
 }
