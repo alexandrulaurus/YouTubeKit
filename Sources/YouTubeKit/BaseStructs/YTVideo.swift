@@ -9,17 +9,29 @@ import Foundation
 
 /// Struct representing a video.
 public struct YTVideo: YTSearchResult, YouTubeVideo, Codable, Sendable {
-    public init(id: Int? = nil, videoId: String, title: String? = nil, channel: YTLittleChannelInfos? = nil, viewCount: String? = nil, timePosted: String? = nil, timeLength: String? = nil, thumbnails: [YTThumbnail] = [], memberOnly: Bool? = nil, startTime: Int? = nil) {
-        self.id = id
-        self.videoId = videoId
-        self.title = title
-        self.channel = channel
-        self.viewCount = viewCount
-        self.timePosted = timePosted
-        self.timeLength = timeLength
-        self.thumbnails = thumbnails
-        self.memberOnly = memberOnly
-        self.startTime = startTime
+    public init(
+        id: Int? = nil,
+        videoId: String,
+        title: String? = nil,
+        channel: YTLittleChannelInfos? = nil,
+        viewCount: String? = nil,
+        timePosted: String? = nil,
+        timeLength: String? = nil,
+        thumbnails: [YTThumbnail] = [],
+        memberOnly: Bool? = nil,
+        startTime: Int? = nil,
+        playlistId: String? = nil) {
+            self.id = id
+            self.videoId = videoId
+            self.title = title
+            self.channel = channel
+            self.viewCount = viewCount
+            self.timePosted = timePosted
+            self.timeLength = timeLength
+            self.thumbnails = thumbnails
+            self.memberOnly = memberOnly
+            self.startTime = startTime
+            self.playlistId = playlistId
     }
     
     public static func == (lhs: YTVideo, rhs: YTVideo) -> Bool {
@@ -152,9 +164,13 @@ public struct YTVideo: YTSearchResult, YouTubeVideo, Codable, Sendable {
     public var memberOnly: Bool?
     
     /// A boolean indicating wether the video is of type Short
+    ///
+    /// Not parsed in YouTubeKit's responses, but made available for reusing `YTVideo`
     public var isShort: Bool?
     
     /// A boolean indicating wether the video is on the most relevant shelf
+    ///
+    /// Not parsed in YouTubeKit's responses, but made available for reusing `YTVideo`
     public var isMostRelevant: Bool?
     
     /// The start time of the video in seconds, represents the time that was already partially watched.
@@ -184,6 +200,12 @@ public struct YTVideo: YTSearchResult, YouTubeVideo, Codable, Sendable {
         }
         return nil
     }
+    
+    /// String representing the playlist id of the youtube generated playlist for this video (music mixes)
+    /// ie: radio mix, music genre mix;  the value usually comes in the home response
+    ///
+    /// Not parsed in YouTubeKit's responses but made available for reusing `YTVideo`
+    public var playlistId: String?
     
     /// Array of thumbnails.
     ///
