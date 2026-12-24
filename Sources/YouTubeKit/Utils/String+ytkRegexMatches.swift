@@ -44,12 +44,12 @@ public extension String {
     }
     
     /// Gets the first substring that is between a prefix and a suffix (**excluding them**)
-    func ytkFirstSubstringBetween(prefix: String, suffix: String) -> String? {
+    func ytkFirstSubstringBetween(prefix: String, suffix: String) -> Data? {
         guard let prefixRange = self.range(of: prefix) else { return nil }
         let afterPrefix = prefixRange.upperBound
 
         guard let suffixRange = self[afterPrefix...].range(of: suffix) else { return nil }
 
-        return String(self[afterPrefix..<suffixRange.lowerBound])
+        return Data(self[afterPrefix..<suffixRange.lowerBound].utf8)
     }
 }

@@ -213,14 +213,18 @@ public struct VideoInfosResponse: YouTubeResponse {
         else {
             throw ResponseError(step: .decodeData, reason: "Couldn't get player path.")
         }
-        guard let responseData = html.ytkFirstSubstringBetween(prefix: "var ytInitialPlayerResponse = ", suffix: ";</script><div id=\"player\"")
+        guard let playerResponseData = html.ytkFirstSubstringBetween(prefix: "var ytInitialPlayerResponse = ", suffix: ";</script><div id=\"player\"")
         else {
             throw ResponseError(step: .decodeData, reason: "Couldn't get player JSON.")
         }
-
+        
         let player = try PlayerProcessing.Player.getPlayer(forPath: path)
-        var response = try decodeJSON(json: JSON(parseJSON: responseData))
+        var response = try decodeJSON(json: JSON(data: playerResponseData))
         response.player = player
+        if let initialData = html.ytkFirstSubstringBetween(prefix: "var ytInitialData = ", suffix: ";</script>"),
+           let channel = try decodeChannel(json: JSON(data: initialData)) {
+            response.channel = channel
+        }
         let watchConfiguration = try decodeWatchConfiguration(in: html)
         response.client = watchConfiguration.client
         if response.visitorData == nil {
@@ -306,6 +310,28 @@ public struct VideoInfosResponse: YouTubeResponse {
                 return nil
             }()
         )
+    }
+    
+    private static func decodeChannel(json: JSON) -> YTLittleChannelInfos? {
+        let panels = json["engagementPanels"].arrayValue
+        for panel in panels {
+            let renderer = panel["engagementPanelSectionListRenderer"]
+            let items = renderer["content"]["structuredDescriptionContentRenderer"]["items"].arrayValue
+            for item in items {
+                let descriptionHeaderRenderer = item["videoDescriptionHeaderRenderer"]
+                guard let channelId = descriptionHeaderRenderer["channelNavigationEndpoint"]["browseEndpoint"]["browseId"].string else {
+                    continue
+                }
+                var channel = YTLittleChannelInfos(channelId: channelId)
+                channel.name = descriptionHeaderRenderer["channel"]["simpleText"].string
+                YTThumbnail.appendThumbnails(
+                    json: descriptionHeaderRenderer["channelThumbnail"],
+                    thumbnailList: &channel.thumbnails
+                )
+                return channel
+            }
+        }
+        return nil
     }
 
     private static func decodeCaptions(_ json: JSON) -> [YTCaption] {
