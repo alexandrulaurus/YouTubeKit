@@ -107,8 +107,20 @@ public struct YTVideo: YTSearchResult, YouTubeVideo, Codable, Sendable {
     
     /// Give a `lockupViewModel` to decode.
     public static func decodeLockupJSON(json: JSON) -> YTVideo? {
-        guard let videoId = json["contentId"].string, json["contentType"] == "LOCKUP_CONTENT_TYPE_VIDEO" else { return nil }
+        guard let contentId = json["contentId"].string, (json["contentType"] == "LOCKUP_CONTENT_TYPE_VIDEO" || json["contentType"] == "LOCKUP_CONTENT_TYPE_PLAYLIST") else { return nil }
         
+        if json["contentType"] == "LOCKUP_CONTENT_TYPE_VIDEO" {
+            return decodeVideoLockupJSON(json: json)
+        } else if json["contentType"] == "LOCKUP_CONTENT_TYPE_PLAYLIST" {
+            return decodePlaylistLockupJSON(json: json)
+        } else {
+            return nil
+        }
+    }
+    
+    private static func decodeVideoLockupJSON(json: JSON) -> YTVideo? {
+        guard let videoId = json["contentId"].string else { return nil }
+
         var video = YTVideo(videoId: videoId)
         
         video.title = json["metadata", "lockupMetadataViewModel", "title", "content"].string
@@ -141,6 +153,22 @@ public struct YTVideo: YTSearchResult, YouTubeVideo, Codable, Sendable {
         video.timeLength = json["contentImage", "thumbnailViewModel", "overlays", 0, "thumbnailOverlayBadgeViewModel", "thumbnailBadges", 0, "thumbnailBadgeViewModel", "text"].string ?? json["contentImage", "thumbnailViewModel", "overlays", 0, "thumbnailBottomOverlayViewModel", "badges", 0, "thumbnailBadgeViewModel", "text"].string
         
         video.startTime = json["rendererContext", "commandContext", "onTap", "innertubeCommand", "watchEndpoint", "startTimeSeconds"].int ?? min(Int(json["contentImage", "thumbnailViewModel", "overlays", 0, "thumbnailBottomOverlayViewModel", "progressBar", "thumbnailOverlayProgressBarViewModel", "startPercent"].doubleValue * 0.01 * Double(video.timeLengthSeconds ?? 0).rounded(.down)), video.timeLengthSeconds ?? .max)
+        
+        return video
+    }
+    
+    private static func decodePlaylistLockupJSON(json: JSON) -> YTVideo? {
+        guard let playlistId = json["contentId"].string else { return nil }
+        guard let videoId = json["itemPlayback"]["inlinePlayerData"]["onSelect"]["innertubeCommand"]["watchEndpoint"]["videoId"].string else { return nil }
+        
+        var video = YTVideo(videoId: videoId)
+        
+        video.title = json["metadata", "lockupMetadataViewModel", "title", "content"].string
+        video.playlistId = playlistId
+        video.channel = YTLittleChannelInfos(
+            channelId: "",
+            name: json["metadata", "lockupMetadataViewModel", "metadata", "contentMetadataViewModel", "metadataRows", 0, "metadataParts", 0, "text", "content"].string
+        )
         
         return video
     }
