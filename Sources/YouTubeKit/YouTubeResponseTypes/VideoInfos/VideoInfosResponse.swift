@@ -143,6 +143,11 @@ public struct VideoInfosResponse: YouTubeResponse {
     //@available(*, deprecated, message: "This property is unstable for the moment.")
     public var downloadFormats: [any AdaptiveDownloadFormat]
     
+    /// Relative date of publishing ie. 17y ago
+    public var publishedAtRelative: String?
+    /// String of the video length in seconds
+    public var lengthSeconds: String?
+    
     public var playbackTrackingURLs: PlaybackTrackingURLs?
     
     public var player: PlayerProcessing.Player?
@@ -171,7 +176,9 @@ public struct VideoInfosResponse: YouTubeResponse {
         defaultFormats: [any AdaptiveDownloadFormat] = [],
         downloadFormats: [any AdaptiveDownloadFormat] = [],
         player: PlayerProcessing.Player? = nil,
-        playbackTrackingURLs: PlaybackTrackingURLs? = nil
+        playbackTrackingURLs: PlaybackTrackingURLs? = nil,
+        publishedAtRelative: String? = nil,
+        lengthSeconds: String? = nil
     ) {
         self.captions = captions
         self.storyboard = storyboard
@@ -197,6 +204,8 @@ public struct VideoInfosResponse: YouTubeResponse {
         self.downloadFormats = downloadFormats
         self.player = player
         self.playbackTrackingURLs = playbackTrackingURLs
+        self.publishedAtRelative = publishedAtRelative
+        self.lengthSeconds = lengthSeconds
     }
     
     // Overwrite the data processing
@@ -221,9 +230,12 @@ public struct VideoInfosResponse: YouTubeResponse {
         let player = try PlayerProcessing.Player.getPlayer(forPath: path)
         var response = try decodeJSON(json: JSON(data: playerResponseData))
         response.player = player
-        if let initialData = html.ytkFirstSubstringBetween(prefix: "var ytInitialData = ", suffix: ";</script>"),
-           let channel = try decodeChannel(json: JSON(data: initialData)) {
-            response.channel = channel
+        if let initialData = html.ytkFirstSubstringBetween(prefix: "var ytInitialData = ", suffix: ";</script>") {
+            let initialDataJson = try JSON(data: initialData)
+            if let channel = decodeChannel(json: initialDataJson) {
+                response.channel = channel
+            }
+            response.publishedAtRelative = decodePublishedAtRelative(json: initialDataJson)
         }
         let watchConfiguration = try decodeWatchConfiguration(in: html)
         response.client = watchConfiguration.client
@@ -308,7 +320,8 @@ public struct VideoInfosResponse: YouTubeResponse {
                     )
                 }
                 return nil
-            }()
+            }(),
+            lengthSeconds: videoDetailsJSON["lengthSeconds"].string
         )
     }
     
@@ -332,6 +345,10 @@ public struct VideoInfosResponse: YouTubeResponse {
             }
         }
         return nil
+    }
+    
+    private static func decodePublishedAtRelative(json: JSON) -> String? {
+        return json["contents"]["twoColumnWatchNextResults"]["results"]["results"]["contents"][0]["videoPrimaryInfoRenderer"]["relativeDateText"]["simpleText"].string
     }
 
     private static func decodeCaptions(_ json: JSON) -> [YTCaption] {
