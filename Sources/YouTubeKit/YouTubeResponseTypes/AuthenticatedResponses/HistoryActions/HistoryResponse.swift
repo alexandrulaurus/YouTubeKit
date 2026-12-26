@@ -59,7 +59,7 @@ public struct HistoryResponse: AuthenticatedContinuableResponse {
 
                 let historyBlock = self.decodeHistoryBlock(historyBlockJSON: videoGroup)
 
-                if !historyBlock.contentsArray.isEmpty {
+                if !historyBlock.contents.isEmpty {
                     toReturn.results.append(historyBlock)
                 }
             } else if contentGroup["continuationItemRenderer"].exists() {
@@ -72,14 +72,14 @@ public struct HistoryResponse: AuthenticatedContinuableResponse {
     
     static func decodeHistoryBlock(historyBlockJSON: JSON) -> HistoryBlock {
         let title = historyBlockJSON["header", "itemSectionHeaderRenderer", "title", "runs"].array?.map({$0["text"].stringValue}).joined() ?? historyBlockJSON["header", "itemSectionHeaderRenderer", "title", "simpleText"].stringValue
-        var toAppend: HistoryBlock = .init(groupTitle: title, contentsArray: [])
+        var toAppend: HistoryBlock = .init(groupTitle: title, contents: [], contentsArray: [])
         for videoJSON in historyBlockJSON["contents"].arrayValue {
             if let video = YTVideo.decodeJSON(json: videoJSON["videoRenderer"]) ?? YTVideo.decodeLockupJSON(json: videoJSON["lockupViewModel"]) {
-                let block = HistoryBlock.VideoWithToken(video: video, suppressToken: videoJSON["lockupViewModel", "metadata", "lockupMetadataViewModel", "menuButton", "buttonViewModel", "onTap", "innertubeCommand", "showSheetCommand", "panelLoadingStrategy", "inlineContent", "sheetViewModel", "content", "listViewModel", "listItems"].array?.last?["listItemViewModel", "rendererContext", "commandContext", "onTap", "innertubeCommand", "feedbackEndpoint", "feedbackToken"].string ?? videoJSON["videoRenderer", "menu", "menuRenderer", "items"].array?.last?["menuServiceItemRenderer", "serviceEndpoint", "feedbackEndpoint", "feedbackToken"].string)
-                toAppend.contentsArray.append(block)
+                toAppend.contents.append(video)
             } else if videoJSON["reelShelfRenderer"].exists() {
                 var block = HistoryBlock.ShortsBlock(shorts: [], suppressTokens: [])
                 for shortJSON in videoJSON["reelShelfRenderer", "items"].arrayValue {
+                    // TODO: populate in YTVideo feedbackToken instead
                     if let short = YTVideo.decodeShortFromJSON(json: shortJSON["reelItemRenderer"]) ?? YTVideo.decodeShortFromLockupJSON(json: shortJSON["shortsLockupViewModel"]) {
                         block.shorts.append(short)
                         block.suppressTokens.append(shortJSON["reelItemRenderer", "menu", "menuRenderer", "items", 0, "menuServiceItemRenderer", "serviceEndpoint", "feedbackEndpoint", "feedbackToken"].string)
@@ -121,7 +121,7 @@ public struct HistoryResponse: AuthenticatedContinuableResponse {
 
                         let historyBlock = HistoryResponse.decodeHistoryBlock(historyBlockJSON: videoGroup)
 
-                        if !historyBlock.contentsArray.isEmpty {
+                        if !historyBlock.contents.isEmpty {
                             toReturn.results.append(historyBlock)
                         }
                     } else if contentGroup["continuationItemRenderer"].exists() {
@@ -141,7 +141,7 @@ public struct HistoryResponse: AuthenticatedContinuableResponse {
         
         public func hash(into hasher: inout Hasher) {
             hasher.combine(groupTitle)
-            for item in contentsArray {
+            for item in contents {
                 hasher.combine(item)
             }
         }
@@ -152,6 +152,10 @@ public struct HistoryResponse: AuthenticatedContinuableResponse {
         public let groupTitle: String
         
         /// An array of the videos that have been watched in the part of time indicated by the HistoryResponse/HistoryBlock/groupTitle.
+        public var contents: [YTVideo]
+        
+        /// An array of the videos that have been watched in the part of time indicated by the HistoryResponse/HistoryBlock/groupTitle.
+        @available(*, deprecated, renamed: "contents")
         public var contentsArray: [any HistoryBlockContent]
         
         @available(*, deprecated, renamed: "contentsArray")
@@ -185,6 +189,7 @@ public struct HistoryResponse: AuthenticatedContinuableResponse {
             public let video: YTVideo
             
             /// Token that can be used to remove the video from the history, using for example HistoryResponse/removeVideo(withSuppressToken:youtubeModel:).
+            @available(*, deprecated, message: "Use feedbackToken property from YTVideo")
             public let suppressToken: String?
         }
         

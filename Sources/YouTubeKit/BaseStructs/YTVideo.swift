@@ -20,7 +20,8 @@ public struct YTVideo: YTSearchResult, YouTubeVideo, Codable, Sendable {
         thumbnails: [YTThumbnail] = [],
         memberOnly: Bool? = nil,
         startTime: Int? = nil,
-        playlistId: String? = nil) {
+        playlistId: String? = nil,
+        feedbackToken: FeedbackToken? = nil) {
             self.id = id
             self.videoId = videoId
             self.title = title
@@ -32,6 +33,7 @@ public struct YTVideo: YTSearchResult, YouTubeVideo, Codable, Sendable {
             self.memberOnly = memberOnly
             self.startTime = startTime
             self.playlistId = playlistId
+            self.feedbackToken = feedbackToken
     }
     
     public static func == (lhs: YTVideo, rhs: YTVideo) -> Bool {
@@ -102,6 +104,10 @@ public struct YTVideo: YTSearchResult, YouTubeVideo, Codable, Sendable {
         
         video.startTime = min(Int(json["thumbnailOverlays", 0, "thumbnailOverlayResumePlaybackRenderer", "percentDurationWatched"].doubleValue * 0.01 * Double(video.timeLengthSeconds ?? 0).rounded(.down)), video.timeLengthSeconds ?? .max)
         
+        video.feedbackToken = FeedbackToken(
+            removeFromWatchHistory: json["menu", "menuRenderer", "items"].array?.last?["menuServiceItemRenderer", "serviceEndpoint", "feedbackEndpoint", "feedbackToken"].string
+        )
+        
         return video
     }
     
@@ -153,6 +159,9 @@ public struct YTVideo: YTSearchResult, YouTubeVideo, Codable, Sendable {
         video.timeLength = json["contentImage", "thumbnailViewModel", "overlays", 0, "thumbnailOverlayBadgeViewModel", "thumbnailBadges", 0, "thumbnailBadgeViewModel", "text"].string ?? json["contentImage", "thumbnailViewModel", "overlays", 0, "thumbnailBottomOverlayViewModel", "badges", 0, "thumbnailBadgeViewModel", "text"].string
         
         video.startTime = json["rendererContext", "commandContext", "onTap", "innertubeCommand", "watchEndpoint", "startTimeSeconds"].int ?? min(Int(json["contentImage", "thumbnailViewModel", "overlays", 0, "thumbnailBottomOverlayViewModel", "progressBar", "thumbnailOverlayProgressBarViewModel", "startPercent"].doubleValue * 0.01 * Double(video.timeLengthSeconds ?? 0).rounded(.down)), video.timeLengthSeconds ?? .max)
+        video.feedbackToken = FeedbackToken(
+            removeFromWatchHistory: json["metadata", "lockupMetadataViewModel", "menuButton", "buttonViewModel", "onTap", "innertubeCommand", "showSheetCommand", "panelLoadingStrategy", "inlineContent", "sheetViewModel", "content", "listViewModel", "listItems"].array?.last?["listItemViewModel", "rendererContext", "commandContext", "onTap", "innertubeCommand", "feedbackEndpoint", "feedbackToken"].string
+        )
         
         return video
     }
@@ -231,9 +240,10 @@ public struct YTVideo: YTSearchResult, YouTubeVideo, Codable, Sendable {
     
     /// String representing the playlist id of the youtube generated playlist for this video (music mixes)
     /// ie: radio mix, music genre mix;  the value usually comes in the home response
-    ///
-    /// Not parsed in YouTubeKit's responses but made available for reusing `YTVideo`
     public var playlistId: String?
+    
+    /// Feedback tokens if there were any depending on where does the video originate (Home, History)
+    public var feedbackToken: FeedbackToken?
     
     /// Array of thumbnails.
     ///
