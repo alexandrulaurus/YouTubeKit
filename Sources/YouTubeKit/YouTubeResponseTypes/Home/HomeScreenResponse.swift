@@ -24,6 +24,9 @@ public struct HomeScreenResponse: ContinuableResponse {
     /// String token that is necessary to give to the continuation request in order to make it to work (it sorts of authenticate the continuation).
     public var visitorData: String?
     
+    /// Home filters with name and their navigation (continuation token)
+    public var chipNavigationInfo: [ChipNavigationInfo] = []
+    
     public static func decodeJSON(json: JSON) -> HomeScreenResponse {
         var toReturn = HomeScreenResponse()
         
@@ -41,6 +44,21 @@ public struct HomeScreenResponse: ContinuableResponse {
                     toReturn.results.append(video)
                 } else if let continuationToken = video["continuationItemRenderer", "continuationEndpoint", "continuationCommand", "token"].string {
                     toReturn.continuationToken = continuationToken
+                }
+            }
+            
+            guard let chipBarContents = tab["tabRenderer"]["content"]["richGridRenderer"]["header"]["feedFilterChipBarRenderer"]["contents"].array else { continue }
+            toReturn.chipNavigationInfo.append(ChipNavigationInfo(
+                name: "All",
+                continuation: toReturn.continuationToken
+            ))
+            for chipRenderer in chipBarContents.dropFirst(1) {
+                if let sectionName = chipRenderer["chipCloudChipRenderer"]["text"]["runs"][0]["text"].string,
+                   let continuation = chipRenderer["chipCloudChipRenderer"]["navigationEndpoint"]["continuationCommand"]["token"].string {
+                    toReturn.chipNavigationInfo.append(ChipNavigationInfo(
+                        name: sectionName,
+                        continuation: continuation
+                    ))
                 }
             }
         }
@@ -68,7 +86,8 @@ public struct HomeScreenResponse: ContinuableResponse {
             guard let continuationActionsArray = json["onResponseReceivedActions"].array else { return toReturn }
             
             for continuationAction in continuationActionsArray {
-                guard let continuationItemsArray = continuationAction["appendContinuationItemsAction", "continuationItems"].array else { return toReturn }
+                guard let continuationItemsArray = continuationAction["appendContinuationItemsAction", "continuationItems"].array ??
+                        continuationAction["reloadContinuationItemsCommand", "continuationItems"].array else { return toReturn }
                 
                 for video in continuationItemsArray {
                     if video["richItemRenderer", "content", "videoRenderer", "videoId"].string != nil, let decodedVideo = YTVideo.decodeJSON(json: video["richItemRenderer", "content", "videoRenderer"]) {
@@ -83,5 +102,12 @@ public struct HomeScreenResponse: ContinuableResponse {
             
             return toReturn
         }
+    }
+    
+    public struct ChipNavigationInfo: Sendable {
+        /// Name of the section (eg: All, Music, Mixes, Drum and Bass)
+        public var name: String
+        /// Continuation token for the section defined by `name`
+        public var continuation: String?
     }
 }
