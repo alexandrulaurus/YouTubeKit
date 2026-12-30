@@ -1204,6 +1204,8 @@ public class YouTubeModel {
         }
     }
     
+    // TODO: revisit, rename to just sendFeedbackHeaders, cleanup httpBody
+    // can be used for generic feedback (remove from watch history, don't recommend channel, etc)
     func deleteVideoFromHistoryHeaders() -> HeadersList {
         if let headers = self.customHeaders[.deleteVideoFromHistory] {
             return headers
