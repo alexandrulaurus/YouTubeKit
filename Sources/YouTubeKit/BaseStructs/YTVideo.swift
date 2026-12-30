@@ -113,15 +113,9 @@ public struct YTVideo: YTSearchResult, YouTubeVideo, Codable, Sendable {
     
     /// Give a `lockupViewModel` to decode.
     public static func decodeLockupJSON(json: JSON) -> YTVideo? {
-        guard let contentId = json["contentId"].string, (json["contentType"] == "LOCKUP_CONTENT_TYPE_VIDEO" || json["contentType"] == "LOCKUP_CONTENT_TYPE_PLAYLIST") else { return nil }
-        
-        if json["contentType"] == "LOCKUP_CONTENT_TYPE_VIDEO" {
-            return decodeVideoLockupJSON(json: json)
-        } else if json["contentType"] == "LOCKUP_CONTENT_TYPE_PLAYLIST" {
-            return decodePlaylistLockupJSON(json: json)
-        } else {
-            return nil
-        }
+        if json["contentType"] == "LOCKUP_CONTENT_TYPE_VIDEO"       { return decodeVideoLockupJSON(json: json) }
+        if json["contentType"] == "LOCKUP_CONTENT_TYPE_PLAYLIST"    { return decodePlaylistLockupJSON(json: json) }
+        return nil
     }
     
     private static func decodeVideoLockupJSON(json: JSON) -> YTVideo? {
@@ -160,7 +154,9 @@ public struct YTVideo: YTSearchResult, YouTubeVideo, Codable, Sendable {
         
         video.startTime = json["rendererContext", "commandContext", "onTap", "innertubeCommand", "watchEndpoint", "startTimeSeconds"].int ?? min(Int(json["contentImage", "thumbnailViewModel", "overlays", 0, "thumbnailBottomOverlayViewModel", "progressBar", "thumbnailOverlayProgressBarViewModel", "startPercent"].doubleValue * 0.01 * Double(video.timeLengthSeconds ?? 0).rounded(.down)), video.timeLengthSeconds ?? .max)
         video.feedbackToken = FeedbackToken(
-            removeFromWatchHistory: json["metadata", "lockupMetadataViewModel", "menuButton", "buttonViewModel", "onTap", "innertubeCommand", "showSheetCommand", "panelLoadingStrategy", "inlineContent", "sheetViewModel", "content", "listViewModel", "listItems"].array?.last?["listItemViewModel", "rendererContext", "commandContext", "onTap", "innertubeCommand", "feedbackEndpoint", "feedbackToken"].string
+            removeFromWatchHistory: parseRemoveFromWatchHistoryFeedbackToken(json),
+            doNotRecommendChannel: parseDoNotRecommendChannelFeedbackToken(json),
+            notInterested: parseNotInterestedFeedbackToken(json)
         )
         
         return video
@@ -178,8 +174,29 @@ public struct YTVideo: YTSearchResult, YouTubeVideo, Codable, Sendable {
             channelId: "",
             name: json["metadata", "lockupMetadataViewModel", "metadata", "contentMetadataViewModel", "metadataRows", 0, "metadataParts", 0, "text", "content"].string
         )
+        video.feedbackToken = FeedbackToken(
+            notInterested: parseNotInterestedFeedbackToken(json)
+        )
         
         return video
+    }
+    
+    private static func parseRemoveFromWatchHistoryFeedbackToken(_ json: JSON) -> String? {
+        return json["metadata", "lockupMetadataViewModel", "menuButton", "buttonViewModel", "onTap", "innertubeCommand", "showSheetCommand", "panelLoadingStrategy", "inlineContent", "sheetViewModel", "content", "listViewModel", "listItems"].array?.last?["listItemViewModel", "rendererContext", "commandContext", "onTap", "innertubeCommand", "feedbackEndpoint", "feedbackToken"].string
+    }
+    
+    private static func parseNotInterestedFeedbackToken(_ json: JSON) -> String? {
+        guard let actionsArray = json["metadata", "lockupMetadataViewModel", "menuButton", "buttonViewModel", "onTap", "innertubeCommand", "showSheetCommand", "panelLoadingStrategy", "inlineContent", "sheetViewModel", "content", "listViewModel", "listItems"].array else { return nil }
+        // use image asset name to account for localized action name differences
+        guard let notInterestedItemJson = actionsArray.first(where: { $0["listItemViewModel"]["leadingImage"]["sources"][0]["clientResource"]["imageName"].string == "HIDE" }) else { return nil }
+        return notInterestedItemJson["listItemViewModel"]["rendererContext"]["commandContext"]["onTap"]["innertubeCommand"]["feedbackEndpoint"]["feedbackToken"].string
+    }
+    
+    private static func parseDoNotRecommendChannelFeedbackToken(_ json: JSON) -> String? {
+        guard let actionsArray = json["metadata", "lockupMetadataViewModel", "menuButton", "buttonViewModel", "onTap", "innertubeCommand", "showSheetCommand", "panelLoadingStrategy", "inlineContent", "sheetViewModel", "content", "listViewModel", "listItems"].array else { return nil }
+        // use image asset name to account for localized action name differences
+        guard let notInterestedItemJson = actionsArray.first(where: { $0["listItemViewModel"]["leadingImage"]["sources"][0]["clientResource"]["imageName"].string == "REMOVE" }) else { return nil }
+        return notInterestedItemJson["listItemViewModel"]["rendererContext"]["commandContext"]["onTap"]["innertubeCommand"]["feedbackEndpoint"]["feedbackToken"].string
     }
     
     public static let type: YTSearchResultType = .video
