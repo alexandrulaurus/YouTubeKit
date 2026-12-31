@@ -111,6 +111,12 @@ public class YouTubeModel {
                 print("  \(key): \(value)")
             }
         }
+        
+        print("\nBody:")
+        if let body = request.httpBody,
+           let bodyString = String(data: body, encoding: .utf8) {
+            print("\(bodyString)")
+        }
 
         print("==================================\n")
     }
@@ -357,6 +363,8 @@ public class YouTubeModel {
             return editReplyCommentHeaders()
         case .createCommentHeaders:
             return createCommentHeaders()
+        case .sendFeedbackHeaders:
+            return sendFeedbackHeaders()
         case .customHeaders(let stringIdentifier):
             if let headersGenerator = customHeadersFunctions[stringIdentifier] {
                 return headersGenerator()
@@ -1204,8 +1212,7 @@ public class YouTubeModel {
         }
     }
     
-    // TODO: revisit, rename to just sendFeedbackHeaders, cleanup httpBody
-    // can be used for generic feedback (remove from watch history, don't recommend channel, etc)
+    @available(*, deprecated, renamed: "sendFeedbackHeaders()")
     func deleteVideoFromHistoryHeaders() -> HeadersList {
         if let headers = self.customHeaders[.deleteVideoFromHistory] {
             return headers
@@ -1230,6 +1237,55 @@ public class YouTubeModel {
                 httpBody: [
                     "{\"context\":{\"client\":{\"hl\":\"\(self.selectedLocaleLanguageCode)\",\"gl\":\"\(self.selectedLocaleCountryCode.uppercased())\",\"deviceMake\":\"Apple\",\"deviceModel\":\"\",\"userAgent\":\"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.2 Safari/605.1.15,gzip(gfe)\",\"clientName\":\"WEB\",\"clientVersion\":\"2.20260213.01.00\",\"osName\":\"Macintosh\",\"osVersion\":\"10_15_7\",\"originalUrl\":\"https://www.youtube.com/watch?v=aZIQFIzI9Uo\",\"screenPixelDensity\":2,\"platform\":\"DESKTOP\",\"clientFormFactor\":\"UNKNOWN_FORM_FACTOR\",\"userInterfaceTheme\":\"USER_INTERFACE_THEME_DARK\",\"browserVersion\":\"16.2\",\"acceptHeader\":\"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\",\"utcOffsetMinutes\":60,\"clientScreen\":\"WATCH\",\"mainAppWebInfo\":{\"webDisplayMode\":\"WEB_DISPLAY_MODE_BROWSER\",\"isWebNativeShareAvailable\":true}},\"user\":{\"lockedSafetyMode\":false},\"request\":{\"useSsl\":true,\"consistencyTokenJars\":[{\"encryptedTokenJarContents\":\"\"}],\"internalExperimentFlags\":[]}},\"feedbackTokens\":[\"",
                     "\"],\"isFeedbackTokenUnencrypted\":false,\"shouldMerge\":false}"
+                ],
+                parameters: [
+                    .init(name: "prettyPrint", content: "false")
+                ]
+            )
+        }
+    }
+    
+    func sendFeedbackHeaders() -> HeadersList {
+        if let headers = self.customHeaders[.sendFeedbackHeaders] {
+            return headers
+        } else {
+            return HeadersList(
+                url: URL(string: "https://www.youtube.com/youtubei/v1/feedback")!,
+                method: .POST,
+                headers: [
+                    .init(name: "Accept", content: "*/*"),
+                    .init(name: "Accept-Encoding", content: "gzip, deflate, br"),
+                    .init(name: "Host", content: "www.youtube.com"),
+                    .init(name: "User-Agent", content: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.2 Safari/605.1.15"),
+                    .init(name: "Accept-Language", content: "\(self.selectedLocale);q=0.9"),
+                    .init(name: "Origin", content: "https://www.youtube.com/"),
+                    .init(name: "Referer", content: "https://www.youtube.com/"),
+                    .init(name: "Content-Type", content: "application/json"),
+                    .init(name: "X-Origin", content: "https://www.youtube.com")
+                ],
+                addQueryAfterParts: [
+                    .init(index: 0, encode: false, content: .query)
+                ],
+                httpBody: [
+                    #"""
+                    {
+                        "context": {
+                            "client": {
+                                "hl": "\#(self.selectedLocaleLanguageCode)",
+                                "gl": "\#(self.selectedLocaleCountryCode.uppercased())",
+                                "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.2 Safari/605.1.15,gzip(gfe)",
+                                "clientName": "WEB",
+                                "clientVersion": "2.20260213.01.00"
+                            }
+                        },
+                        "isFeedbackTokenUnencrypted": false,
+                        "shouldMerge": false,
+                        "feedbackTokens": ["
+                    """#,
+                    #"""
+                    "]
+                    }
+                    """#,
                 ],
                 parameters: [
                     .init(name: "prettyPrint", content: "false")
