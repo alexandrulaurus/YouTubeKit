@@ -115,6 +115,8 @@ extension HeaderTypes: RawRepresentable {
             return "removeCommentHeaders"
         case .editReplyCommentHeaders:
             return "editReplyCommentHeaders"
+        case .sendFeedbackHeaders:
+            return "sendFeedbackHeaders"
         case .customHeaders(let stringIdentifier):
             return stringIdentifier
         }

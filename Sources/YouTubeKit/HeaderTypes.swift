@@ -133,6 +133,7 @@ public enum HeaderTypes: Codable, Sendable {
     
     /// Delete a video from the history of the account.
     /// - Parameter movingVideoId: The videos's suppress token, should be taken from ``HistoryResponse/videosAndTime``'s suppressToken property.
+    @available(*, deprecated, renamed: "sendFeedbackHeaders")
     case deleteVideoFromHistory
     
     /// Get more infos about a video (comment, recommanded videos, etc...).
@@ -222,6 +223,10 @@ public enum HeaderTypes: Codable, Sendable {
     /// Translate the text of a comment.
     /// - Parameter params: the params from ``YTComment/actionsParams``[.translate], only present if ``YouTubeModel/cookies`` contains valid cookies.
     case translateCommentHeaders
+    
+    /// Sends the feedback token to the feedback endpoint
+    /// - Parameter query: any of the property values found in ``YTVideo/feedbackToken`
+    case sendFeedbackHeaders
     
     /// For custom headers
     case customHeaders(String)
